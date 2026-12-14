@@ -2,11 +2,17 @@
 
 The product supports Screening Questions, Job-Specific Questions and Question Sets in one desktop flow. Runtime requirements: Windows, Power Automate Desktop, Chrome with Microsoft's Power Automate extension, Windows PowerShell 5.1 and an existing manually authenticated SmartRecruiters test browser session. Node, Python, Codex, hosting and AI services are development tools only; none is required to run the five supplied pages.
 
+## PAD clipboard compatibility update
+
+The five files directly under `pad/` now use the qualified PowerShell action identifier, escaped string-literal quotes, Windows CRLF and an empty clipboard repository footer. The same five pages with the legacy PowerShell identifier are in `pad/legacy_action/`. Engine source and configuration logic are unchanged. This is a static compatibility candidate; native PAD paste and Windows execution are NOT_RUN.
+
+In a new regular (not Power Fx-enabled) desktop flow, paste `pad/diagnostics/01_SetVariable.txt` first, then separately paste `02_QualifiedPowerShell.txt` from that folder. If the qualified probe is rejected, try `03_LegacyPowerShell.txt`. Use the corresponding complete five-page variant exclusively. If any page fails, stop and collect the installed PAD version, page name, error screenshot, and native copied action text from a harmless PowerShell action. Do not run an incomplete flow.
+
 ## Paste the complete pages
 
 1. Create one new desktop flow. Preserve prior versions.
 2. Keep the default `Main` page. Create exactly four subflows: `WorkbookReader`, `LibraryLookupEngine`, `DispatchRequest`, `ReportEngine`. Use shared/global flow variables.
-3. Open the UTF-8 files below, copy each entire file, and paste into its corresponding PAD action canvas in this order.
+3. After the diagnostic probe succeeds, open the matching variant of the UTF-8 files below (`pad/` for qualified or `pad/legacy_action/` for legacy), copy each entire file, and paste into its corresponding PAD action canvas in this order.
 
 | Order | Complete file | Destination |
 | --- | --- | --- |
