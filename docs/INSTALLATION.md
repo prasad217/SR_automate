@@ -2,19 +2,21 @@
 
 The product supports Screening Questions, Job-Specific Questions and Question Sets in one desktop flow. Runtime requirements: Windows, Power Automate Desktop, Chrome with Microsoft's Power Automate extension, Windows PowerShell 5.1 and an existing manually authenticated SmartRecruiters test browser session. Node, Python, Codex, hosting and AI services are development tools only; none is required to run the five supplied pages.
 
-> **If PAD shows Unknown action / RunPowershellScript wasn't found:** use the [native PowerShell action repair guide](../pad/native_repair/README.md) instead of repeatedly pasting unsupported action identifiers. The native action availability and clipboard schema must be confirmed on the installed PAD build. All four complete PowerShell editor inputs are supplied.
+> **If the new System diagnostic still shows Unknown action:** use the [native PowerShell action repair guide](../pad/native_repair/README.md) instead of repeatedly pasting unsupported action identifiers. The native action availability and clipboard schema must be confirmed on the installed PAD build. All four complete PowerShell editor inputs are supplied.
 
 ## PAD clipboard compatibility update
 
-The five files directly under `pad/` now use the qualified PowerShell action identifier, escaped string-literal quotes, Windows CRLF and an empty clipboard repository footer. The same five pages with the legacy PowerShell identifier are in `pad/legacy_action/`. Engine source and configuration logic are unchanged. This is a static compatibility candidate; native PAD paste and Windows execution are NOT_RUN.
+The current five files directly under `pad/` use `System.RunPowershellScript` (four actions across WorkbookReader, DispatchRequest and ReportEngine). The previous `Scripting.RunPowershellScript` identifiers failed with Unknown action in the reported designer. Microsoft documents the underlying action in the System module; a published Power Platform community clipboard example confirms the exact System identifier and ScriptOutput/ScriptError parameters. See https://learn.microsoft.com/en-us/troubleshoot/power-platform/power-automate/desktop-flows/failed-to-run-powershell-script-error and https://community.powerplatform.com/forums/thread/details/?threadid=b0d432a6-f424-4d25-acd2-135383278f22.
 
-In a new regular (not Power Fx-enabled) desktop flow, paste `pad/diagnostics/01_SetVariable.txt` first, then separately paste `02_QualifiedPowerShell.txt` from that folder. If the qualified probe is rejected, try `03_LegacyPowerShell.txt`. Use the corresponding complete five-page variant exclusively. If any page fails, stop and collect the installed PAD version, page name, error screenshot, and native copied action text from a harmless PowerShell action. Do not run an incomplete flow.
+First paste `pad/diagnostics/04_SystemPowerShell.txt` into an empty regular desktop flow. Confirm that the designer recognizes Run PowerShell script and run the harmless probe. It should produce `PAD_PASTE_OK` with no script error. Then use the five current pages directly under `pad/`. Existing imported flows can replace only the three affected pages; do not duplicate actions. The old `legacy_action/` folder and probes 02/03 are historical failed candidates, not installation options. If the System probe fails, use the native repair guide and obtain the actual copied action schema from the installed designer. Do not bypass restrictions or run a flow with unresolved designer errors.
+
+Only the action identifier was changed in the existing runtime pages; script bodies, variable names, escaping and repository metadata remain byte-for-byte unchanged. Native PAD paste and execution are still NOT_RUN on the user's specific build.
 
 ## Paste the complete pages
 
 1. Create one new desktop flow. Preserve prior versions.
 2. Keep the default `Main` page. Create exactly four subflows: `WorkbookReader`, `LibraryLookupEngine`, `DispatchRequest`, `ReportEngine`. Use shared/global flow variables.
-3. After the diagnostic probe succeeds, open the matching variant of the UTF-8 files below (`pad/` for qualified or `pad/legacy_action/` for legacy), copy each entire file, and paste into its corresponding PAD action canvas in this order.
+3. After the System diagnostic probe succeeds, open the current UTF-8 files below in `pad/`, copy each entire file, and paste into its corresponding PAD action canvas in this order.
 
 | Order | Complete file | Destination |
 | --- | --- | --- |
