@@ -1,0 +1,60 @@
+{
+  "version": "1.1.4",
+  "nativePAD": "NOT_RUN",
+  "liveTenant": "NOT_RUN",
+  "transport": "manually authenticated same-origin browser; explicit captured integration authorization required",
+  "operations": [
+    {
+      "module": "screening_questions",
+      "create": true,
+      "supportedUpdate": true,
+      "independentVerification": true,
+      "variants": [
+        "info",
+        "text:small",
+        "text:large",
+        "radio",
+        "select:single",
+        "select:multiple",
+        "checkbox",
+        "currency"
+      ],
+      "evidence": "historical request/editor evidence, reconstructed safeguards and executed persistent synthetic/DOM tests; native/live unvalidated"
+    },
+    {
+      "module": "job_specific_questions",
+      "create": true,
+      "supportedUpdate": true,
+      "independentVerification": true,
+      "variants": [
+        "info",
+        "text:small",
+        "text:large",
+        "radio",
+        "select:single",
+        "select:multiple",
+        "checkbox",
+        "currency"
+      ],
+      "evidence": "historical request/editor evidence, reconstructed safeguards and executed persistent synthetic/DOM tests; native/live unvalidated"
+    },
+    {
+      "module": "question_sets",
+      "create": true,
+      "supportedUpdate": true,
+      "independentVerification": true,
+      "variants": [
+        "inactive creation",
+        "assignment-preserving update",
+        "order/required/visibility",
+        "job-ad type/pictures/organization criteria",
+        "explicit one-level branching",
+        "supported knockout",
+        "approved activation"
+      ],
+      "evidence": "historical request/editor evidence, reconstructed safeguards and executed persistent synthetic/DOM tests; native/live unvalidated"
+    }
+  ],
+  "preciseGates": "CAPABILITIES.md",
+  "notes": "Targeted offline correction. Default or unknown-default sets protected; same-name advertisement types distinguished. Current test limits: see results/validation-summary.json."
+}
