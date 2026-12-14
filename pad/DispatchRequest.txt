@@ -1,6 +1,6 @@
 SET RequestB64 TO Control['requestB64']
 SET FrameB64 TO Control['frameB64']
-System.RunPowershellScript Script: $'''# Shared Windows PowerShell 5.1 functions. No Python, Node, hosted service or AI runtime.
+Scripting.RunPowershellScript.RunScript Script: $'''# Shared Windows PowerShell 5.1 functions. No Python, Node, hosted service or AI runtime.
 $ErrorActionPreference = \'Stop\'
 function ConvertTo-SRB64($Value) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Value -Depth 100 -Compress))) }
 # Application safety ceiling, not a measured PAD capacity. Local report encoding is unrestricted by this transport policy.
@@ -454,7 +454,7 @@ const f=decode(\'%FrameB64%\');const response=SRBrowser.dispatch(decode(\'%Reque
         END
         WAIT 0.2
     END
-System.RunPowershellScript Script: $'''# Shared Windows PowerShell 5.1 functions. No Python, Node, hosted service or AI runtime.
+Scripting.RunPowershellScript.RunScript Script: $'''# Shared Windows PowerShell 5.1 functions. No Python, Node, hosted service or AI runtime.
 $ErrorActionPreference = \'Stop\'
 function ConvertTo-SRB64($Value) { [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes((ConvertTo-Json -InputObject $Value -Depth 100 -Compress))) }
 # Application safety ceiling, not a measured PAD capacity. Local report encoding is unrestricted by this transport policy.

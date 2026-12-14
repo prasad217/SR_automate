@@ -1,0 +1,12 @@
+Scripting.RunPowershellScript.RunScriptAndFailOnTimeout Timeout: 30 Script: $'''Write-Output PAD_PASTE_OK''' ScriptOutput=> PasteProbe ScriptError=> PasteProbeError
+
+# [ControlRepository][PowerAutomateDesktop]
+
+{
+ "ControlRepositorySymbols": [],
+ "ImageRepositorySymbol": {
+  "Name": "imgrepo",
+  "ImportMetadata": {},
+  "Repository": "{\r\n \"Folders\": [],\r\n \"Images\": [],\r\n \"Version\": 1\r\n}"
+ }
+}

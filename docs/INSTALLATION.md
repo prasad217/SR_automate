@@ -2,21 +2,21 @@
 
 The product supports Screening Questions, Job-Specific Questions and Question Sets in one desktop flow. Runtime requirements: Windows, Power Automate Desktop, Chrome with Microsoft's Power Automate extension, Windows PowerShell 5.1 and an existing manually authenticated SmartRecruiters test browser session. Node, Python, Codex, hosting and AI services are development tools only; none is required to run the five supplied pages.
 
-> **If the new System diagnostic still shows Unknown action:** use the [native PowerShell action repair guide](../pad/native_repair/README.md) instead of repeatedly pasting unsupported action identifiers. The native action availability and clipboard schema must be confirmed on the installed PAD build. All four complete PowerShell editor inputs are supplied.
+> **If the new RunScript diagnostic still shows Unknown action:** use the [native PowerShell action repair guide](../pad/native_repair/README.md) instead of repeatedly pasting unsupported action identifiers. The native action availability and clipboard schema must be confirmed on the installed PAD build. All four complete PowerShell editor inputs are supplied.
 
-## PAD clipboard compatibility update
+## PAD 2.74 selector correction — installation blocker
 
-The current five files directly under `pad/` use `System.RunPowershellScript` (four actions across WorkbookReader, DispatchRequest and ReportEngine). The previous `Scripting.RunPowershellScript` identifiers failed with Unknown action in the reported designer. Microsoft documents the underlying action in the System module; a published Power Platform community clipboard example confirms the exact System identifier and ScriptOutput/ScriptError parameters. See https://learn.microsoft.com/en-us/troubleshoot/power-platform/power-automate/desktop-flows/failed-to-run-powershell-script-error and https://community.powerplatform.com/forums/thread/details/?threadid=b0d432a6-f424-4d25-acd2-135383278f22.
+The previous identifiers `Scripting.RunPowershellScript.RunPowershellScript` and `System.RunPowershellScript` were rejected in the reported PAD designer. The current full identifier is `Scripting.RunPowershellScript.RunScript`, verified against Joe Green's [PAD Robin Action KB](https://github.com/JoeG592/pad-robin-action-kb), CC BY 4.0, version 3.5.1, PAD build 2.74.00215.26322. The KB reports zero-error paste tests on PAD 2.74. This is independent published evidence, not a native test on your laptop. Microsoft explains that copied action signatures can change between versions: https://learn.microsoft.com/en-us/power-automate/desktop-flows/designer-workspace.
 
-First paste `pad/diagnostics/04_SystemPowerShell.txt` into an empty regular desktop flow. Confirm that the designer recognizes Run PowerShell script and run the harmless probe. It should produce `PAD_PASTE_OK` with no script error. Then use the five current pages directly under `pad/`. Existing imported flows can replace only the three affected pages; do not duplicate actions. The old `legacy_action/` folder and probes 02/03 are historical failed candidates, not installation options. If the System probe fails, use the native repair guide and obtain the actual copied action schema from the installed designer. Do not bypass restrictions or run a flow with unresolved designer errors.
+**First paste only `pad/diagnostics/05_RunScript.txt` into a separate regular desktop flow.** It must appear as Run PowerShell script, not Unknown action, and return `PAD_PASTE_OK`. The current complete files directly under `pad/` contain the same selector in all four PowerShell actions. Replace only WorkbookReader, DispatchRequest and ReportEngine in an existing flow (or install all five in a new flow). Refresh GitHub and use Raw; old probes 02–04 and `legacy_action/` are historical failed candidates. Probe 06 demonstrates the separately published timed selector; it is diagnostic only and is not used in the full flow, which includes interactive dialogs. Do not mix variants or run with designer errors.
 
-Only the action identifier was changed in the existing runtime pages; script bodies, variable names, escaping and repository metadata remain byte-for-byte unchanged. Native PAD paste and execution are still NOT_RUN on the user's specific build.
+If probe 05 fails, add **Run PowerShell script** from the native Actions pane and copy that single action into Notepad; send its text and the installed PAD version. Use the native repair guide if it is available. If the action is absent or restricted, consult approved IT support; Microsoft documents missing actions due to certificate revocation connectivity and policy restrictions. Do not change corporate security settings or bypass restrictions. Native Windows, PAD and live execution remain NOT_RUN.
 
 ## Paste the complete pages
 
 1. Create one new desktop flow. Preserve prior versions.
 2. Keep the default `Main` page. Create exactly four subflows: `WorkbookReader`, `LibraryLookupEngine`, `DispatchRequest`, `ReportEngine`. Use shared/global flow variables.
-3. After the System diagnostic probe succeeds, open the current UTF-8 files below in `pad/`, copy each entire file, and paste into its corresponding PAD action canvas in this order.
+3. After the RunScript diagnostic probe succeeds, open the current UTF-8 files below in `pad/`, copy each entire file, and paste into its corresponding PAD action canvas in this order.
 
 | Order | Complete file | Destination |
 | --- | --- | --- |
