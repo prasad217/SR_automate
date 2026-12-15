@@ -128,9 +128,43 @@ function Get-SRDetectedModules($Book) {
     }}
     return ,@($detected)
 }
+# Keep interactive prompts visible on the attended Windows desktop. Never auto-approve.
+function New-SRDialogOwner {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $owner=New-Object Windows.Forms.Form
+    try {
+        $owner.Text=\'SmartRecruiters - input required\'
+        $owner.Size=New-Object Drawing.Size(420,110)
+        $owner.StartPosition=\'CenterScreen\'
+        $owner.TopMost=$true
+        $owner.ShowInTaskbar=$true
+        $owner.FormBorderStyle=\'FixedDialog\'
+        $owner.ControlBox=$false
+        $label=New-Object Windows.Forms.Label
+        $label.Text=\'Respond to the SmartRecruiters dialog to continue.\'
+        $label.SetBounds(12,12,390,48)
+        $owner.Controls.Add($label)
+        $owner.Show()
+        $owner.Activate()
+        return $owner
+    } catch { $owner.Dispose();throw }
+}
+function Show-SRForegroundMessage([string]$Message,[string]$Title,[string]$Buttons) {
+    $owner=New-SRDialogOwner
+    try {
+        return [Windows.Forms.MessageBox]::Show($owner,$Message,$Title,([Windows.Forms.MessageBoxButtons]$Buttons),[Windows.Forms.MessageBoxIcon]::Question,[Windows.Forms.MessageBoxDefaultButton]::Button2)
+    } finally { $owner.Dispose() }
+}
+function Show-SRForegroundFile($Picker) {
+    $owner=New-SRDialogOwner
+    try { return $Picker.ShowDialog($owner) }
+    finally { $owner.Dispose() }
+}
 function Show-SRSettings($Book) {
     Add-Type -AssemblyName System.Windows.Forms;Add-Type -AssemblyName System.Drawing
-    $f=New-Object Windows.Forms.Form;$f.Text=\'SmartRecruiters Universal Configuration\';$f.Size=New-Object Drawing.Size(720,590);$f.StartPosition=\'CenterScreen\'
+    $f=New-Object Windows.Forms.Form;$f.Text=\'SmartRecruiters Universal Configuration\';$f.Size=New-Object Drawing.Size(720,590);$f.StartPosition=\'CenterScreen\';$f.TopMost=$true;$f.ShowInTaskbar=$true
+    $f.Add_Shown({param($sender,$eventArgs) $sender.Activate()})
     $detected=Get-SRDetectedModules $Book
     $label=New-Object Windows.Forms.Label;$label.Text=\'Workbook interpreted. Detected modules are selected below. Merged and repeated-row tables are recognized automatically. All writes require batch review.\';$label.SetBounds(18,16,670,38);$f.Controls.Add($label)
     $list=New-Object Windows.Forms.CheckedListBox;$list.SetBounds(18,58,325,105)
@@ -154,24 +188,24 @@ function Show-SRSettings($Book) {
 function Reset-SRResumeTrace($Frame){if($Frame.phase -ne \'EXECUTE\'){return};if(@($Frame.trace|Where-Object{$_.request.write}).Count){Set-SRProperty $Frame \'reconcile\' $true};Set-SRProperty $Frame \'trace\' @()}
 function Invoke-SRBootstrap {
     Add-Type -AssemblyName System.Windows.Forms
-    $choice=[Windows.Forms.MessageBox]::Show(\'Resume an existing run? Choose No to select a new implementation workbook.\',\'SmartRecruiters run\',\'YesNoCancel\')
+    $choice=(Show-SRForegroundMessage \'Resume an existing run? Choose No to select a new implementation workbook.\' \'SmartRecruiters run\' \'YesNoCancel\')
     if($choice -eq \'Cancel\'){return @{status=\'CANCELLED\'}}
     if($choice -eq \'Yes\'){
         $picker=New-Object Windows.Forms.OpenFileDialog;$picker.Title=\'Select checkpoint.json from the existing run\';$picker.Filter=\'Run checkpoint|checkpoint.json\'
-        if($picker.ShowDialog() -ne \'OK\'){return @{status=\'CANCELLED\'}}
+        if((Show-SRForegroundFile $picker) -ne \'OK\'){return @{status=\'CANCELLED\'}}
         $frame=Get-Content -LiteralPath $picker.FileName -Raw -Encoding UTF8|ConvertFrom-Json
         if(@($frame.settings.modules|Where-Object{$_ -notin @(\'screening_questions\',\'job_specific_questions\',\'question_sets\')}).Count){throw \'This checkpoint contains a module outside the current product scope. Use the preserved historical runtime.\'}
         if($frame.version -ne \'1.1.4\'){throw \'Checkpoint runtime version differs.\'}
         if($frame.phase -eq \'COMPLETE\'){throw \'This run is already complete. Its reports remain available.\'}
         $frame.runDir=[IO.Path]::GetDirectoryName($picker.FileName)
         Set-SRProperty $frame \'workerId\' ([Guid]::NewGuid().ToString(\'N\'))
-        if($frame.phase -eq \'EXECUTE\'){if([Windows.Forms.MessageBox]::Show(\'Confirm the previous PAD execution has stopped. Active worker leases cannot be taken over; wait 120 seconds after prior activity.\',\'Resume ownership\',\'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\'}};Set-SRProperty $frame \'resumeConfirmedStop\' $true;Enter-SRTenantLock $frame}
+        if($frame.phase -eq \'EXECUTE\'){if((Show-SRForegroundMessage \'Confirm the previous PAD execution has stopped. Active worker leases cannot be taken over; wait 120 seconds after prior activity.\' \'Resume ownership\' \'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\'}};Set-SRProperty $frame \'resumeConfirmedStop\' $true;Enter-SRTenantLock $frame}
         Reset-SRResumeTrace $frame
         Add-SRJournal $frame.runDir @{at=[DateTime]::UtcNow.ToString(\'o\');event=\'RESUME\';cursor=$frame.cursor;reconcile=$frame.reconcile}
         return @{status=\'READY\';frameB64=(ConvertTo-SRTransportB64 (Get-SRCompact $frame))}
     }
     $picker=New-Object Windows.Forms.OpenFileDialog;$picker.Title=\'Select implementation workbook\';$picker.Filter=\'Excel workbooks|*.xlsx;*.xlsm\'
-    if($picker.ShowDialog() -ne \'OK\'){return @{status=\'CANCELLED\'}}
+    if((Show-SRForegroundFile $picker) -ne \'OK\'){return @{status=\'CANCELLED\'}}
     $book=Read-SRWorkbook $picker.FileName
     $settings=Show-SRSettings $book;if(!$settings){return @{status=\'CANCELLED\'}}
     $runId=[DateTime]::Now.ToString(\'yyyyMMdd_HHmmss\')+\'_\'+[Guid]::NewGuid().ToString(\'N\').Substring(0,8)
@@ -272,7 +306,7 @@ function Invoke-SRProcessTick([string]$TickB64,[string]$DashboardTemplate) {
             Add-Type -AssemblyName System.Windows.Forms
             $counts=($frame.plan.ops|Group-Object status|ForEach-Object{$_.Name+\': \'+$_.Count}) -join [Environment]::NewLine
             $message=\'Review dashboard and plan.json before approval.\'+[Environment]::NewLine+\'Tenant: \'+$frame.settings.tenantId+[Environment]::NewLine+\'Mode: \'+$frame.settings.mode+[Environment]::NewLine+$counts+[Environment]::NewLine+\'Approve this complete batch, including activation of sets explicitly marked Active = Yes after inactive readback?\' 
-            if([Windows.Forms.MessageBox]::Show($message,\'Approve actual configuration writes\',\'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\';runDir=$dir}}
+            if((Show-SRForegroundMessage $message \'Approve actual configuration writes\' \'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\';runDir=$dir}}
             Enter-SRTenantLock $frame;$frame.approvedFingerprint=$frame.plan.fingerprint;$frame.phase=\'EXECUTE\';$frame.cursor=0;$frame.trace=@();$frame.reconcile=$false
             $frame|Add-Member -NotePropertyName objectStartedAt -NotePropertyValue ([DateTime]::UtcNow.ToString(\'o\')) -Force
             Add-SRJournal $dir @{at=$now;event=\'BATCH_APPROVED\';fingerprint=$frame.plan.fingerprint;tenant=$frame.settings.tenantId}
@@ -582,9 +616,43 @@ function Get-SRDetectedModules($Book) {
     }}
     return ,@($detected)
 }
+# Keep interactive prompts visible on the attended Windows desktop. Never auto-approve.
+function New-SRDialogOwner {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $owner=New-Object Windows.Forms.Form
+    try {
+        $owner.Text=\'SmartRecruiters - input required\'
+        $owner.Size=New-Object Drawing.Size(420,110)
+        $owner.StartPosition=\'CenterScreen\'
+        $owner.TopMost=$true
+        $owner.ShowInTaskbar=$true
+        $owner.FormBorderStyle=\'FixedDialog\'
+        $owner.ControlBox=$false
+        $label=New-Object Windows.Forms.Label
+        $label.Text=\'Respond to the SmartRecruiters dialog to continue.\'
+        $label.SetBounds(12,12,390,48)
+        $owner.Controls.Add($label)
+        $owner.Show()
+        $owner.Activate()
+        return $owner
+    } catch { $owner.Dispose();throw }
+}
+function Show-SRForegroundMessage([string]$Message,[string]$Title,[string]$Buttons) {
+    $owner=New-SRDialogOwner
+    try {
+        return [Windows.Forms.MessageBox]::Show($owner,$Message,$Title,([Windows.Forms.MessageBoxButtons]$Buttons),[Windows.Forms.MessageBoxIcon]::Question,[Windows.Forms.MessageBoxDefaultButton]::Button2)
+    } finally { $owner.Dispose() }
+}
+function Show-SRForegroundFile($Picker) {
+    $owner=New-SRDialogOwner
+    try { return $Picker.ShowDialog($owner) }
+    finally { $owner.Dispose() }
+}
 function Show-SRSettings($Book) {
     Add-Type -AssemblyName System.Windows.Forms;Add-Type -AssemblyName System.Drawing
-    $f=New-Object Windows.Forms.Form;$f.Text=\'SmartRecruiters Universal Configuration\';$f.Size=New-Object Drawing.Size(720,590);$f.StartPosition=\'CenterScreen\'
+    $f=New-Object Windows.Forms.Form;$f.Text=\'SmartRecruiters Universal Configuration\';$f.Size=New-Object Drawing.Size(720,590);$f.StartPosition=\'CenterScreen\';$f.TopMost=$true;$f.ShowInTaskbar=$true
+    $f.Add_Shown({param($sender,$eventArgs) $sender.Activate()})
     $detected=Get-SRDetectedModules $Book
     $label=New-Object Windows.Forms.Label;$label.Text=\'Workbook interpreted. Detected modules are selected below. Merged and repeated-row tables are recognized automatically. All writes require batch review.\';$label.SetBounds(18,16,670,38);$f.Controls.Add($label)
     $list=New-Object Windows.Forms.CheckedListBox;$list.SetBounds(18,58,325,105)
@@ -608,24 +676,24 @@ function Show-SRSettings($Book) {
 function Reset-SRResumeTrace($Frame){if($Frame.phase -ne \'EXECUTE\'){return};if(@($Frame.trace|Where-Object{$_.request.write}).Count){Set-SRProperty $Frame \'reconcile\' $true};Set-SRProperty $Frame \'trace\' @()}
 function Invoke-SRBootstrap {
     Add-Type -AssemblyName System.Windows.Forms
-    $choice=[Windows.Forms.MessageBox]::Show(\'Resume an existing run? Choose No to select a new implementation workbook.\',\'SmartRecruiters run\',\'YesNoCancel\')
+    $choice=(Show-SRForegroundMessage \'Resume an existing run? Choose No to select a new implementation workbook.\' \'SmartRecruiters run\' \'YesNoCancel\')
     if($choice -eq \'Cancel\'){return @{status=\'CANCELLED\'}}
     if($choice -eq \'Yes\'){
         $picker=New-Object Windows.Forms.OpenFileDialog;$picker.Title=\'Select checkpoint.json from the existing run\';$picker.Filter=\'Run checkpoint|checkpoint.json\'
-        if($picker.ShowDialog() -ne \'OK\'){return @{status=\'CANCELLED\'}}
+        if((Show-SRForegroundFile $picker) -ne \'OK\'){return @{status=\'CANCELLED\'}}
         $frame=Get-Content -LiteralPath $picker.FileName -Raw -Encoding UTF8|ConvertFrom-Json
         if(@($frame.settings.modules|Where-Object{$_ -notin @(\'screening_questions\',\'job_specific_questions\',\'question_sets\')}).Count){throw \'This checkpoint contains a module outside the current product scope. Use the preserved historical runtime.\'}
         if($frame.version -ne \'1.1.4\'){throw \'Checkpoint runtime version differs.\'}
         if($frame.phase -eq \'COMPLETE\'){throw \'This run is already complete. Its reports remain available.\'}
         $frame.runDir=[IO.Path]::GetDirectoryName($picker.FileName)
         Set-SRProperty $frame \'workerId\' ([Guid]::NewGuid().ToString(\'N\'))
-        if($frame.phase -eq \'EXECUTE\'){if([Windows.Forms.MessageBox]::Show(\'Confirm the previous PAD execution has stopped. Active worker leases cannot be taken over; wait 120 seconds after prior activity.\',\'Resume ownership\',\'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\'}};Set-SRProperty $frame \'resumeConfirmedStop\' $true;Enter-SRTenantLock $frame}
+        if($frame.phase -eq \'EXECUTE\'){if((Show-SRForegroundMessage \'Confirm the previous PAD execution has stopped. Active worker leases cannot be taken over; wait 120 seconds after prior activity.\' \'Resume ownership\' \'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\'}};Set-SRProperty $frame \'resumeConfirmedStop\' $true;Enter-SRTenantLock $frame}
         Reset-SRResumeTrace $frame
         Add-SRJournal $frame.runDir @{at=[DateTime]::UtcNow.ToString(\'o\');event=\'RESUME\';cursor=$frame.cursor;reconcile=$frame.reconcile}
         return @{status=\'READY\';frameB64=(ConvertTo-SRTransportB64 (Get-SRCompact $frame))}
     }
     $picker=New-Object Windows.Forms.OpenFileDialog;$picker.Title=\'Select implementation workbook\';$picker.Filter=\'Excel workbooks|*.xlsx;*.xlsm\'
-    if($picker.ShowDialog() -ne \'OK\'){return @{status=\'CANCELLED\'}}
+    if((Show-SRForegroundFile $picker) -ne \'OK\'){return @{status=\'CANCELLED\'}}
     $book=Read-SRWorkbook $picker.FileName
     $settings=Show-SRSettings $book;if(!$settings){return @{status=\'CANCELLED\'}}
     $runId=[DateTime]::Now.ToString(\'yyyyMMdd_HHmmss\')+\'_\'+[Guid]::NewGuid().ToString(\'N\').Substring(0,8)
@@ -726,7 +794,7 @@ function Invoke-SRProcessTick([string]$TickB64,[string]$DashboardTemplate) {
             Add-Type -AssemblyName System.Windows.Forms
             $counts=($frame.plan.ops|Group-Object status|ForEach-Object{$_.Name+\': \'+$_.Count}) -join [Environment]::NewLine
             $message=\'Review dashboard and plan.json before approval.\'+[Environment]::NewLine+\'Tenant: \'+$frame.settings.tenantId+[Environment]::NewLine+\'Mode: \'+$frame.settings.mode+[Environment]::NewLine+$counts+[Environment]::NewLine+\'Approve this complete batch, including activation of sets explicitly marked Active = Yes after inactive readback?\' 
-            if([Windows.Forms.MessageBox]::Show($message,\'Approve actual configuration writes\',\'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\';runDir=$dir}}
+            if((Show-SRForegroundMessage $message \'Approve actual configuration writes\' \'YesNo\') -ne \'Yes\'){return @{status=\'CANCELLED\';runDir=$dir}}
             Enter-SRTenantLock $frame;$frame.approvedFingerprint=$frame.plan.fingerprint;$frame.phase=\'EXECUTE\';$frame.cursor=0;$frame.trace=@();$frame.reconcile=$false
             $frame|Add-Member -NotePropertyName objectStartedAt -NotePropertyValue ([DateTime]::UtcNow.ToString(\'o\')) -Force
             Add-SRJournal $dir @{at=$now;event=\'BATCH_APPROVED\';fingerprint=$frame.plan.fingerprint;tenant=$frame.settings.tenantId}

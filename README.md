@@ -1,8 +1,14 @@
 # SmartRecruiters Universal Configuration Automation v1.1.4 — Office transfer
 
-This is a reduced transfer copy of the combined v1.1.4 release, not a new version. Runtime/source/template files are unchanged; the PAD clipboard serialization has received a compatibility update. Historical folders, evidence captures and matrices, prior execution reports and test outputs are omitted. The full release remains the authoritative development package.
+This is a reduced transfer copy of the combined v1.1.4 release, not a new version. The original configuration engines and templates are unchanged; the PAD clipboard serialization and Windows dialog visibility have received targeted updates. Historical folders, evidence captures and matrices, prior execution reports and test outputs are omitted. The full release remains the authoritative development package.
 
 > **If the new RunScript diagnostic still shows Unknown action:** use the [native PowerShell action repair guide](pad/native_repair/README.md) instead of repeatedly pasting unsupported action identifiers. The native action availability and clipboard schema must be confirmed on the installed PAD build. All four complete PowerShell editor inputs are supplied.
+
+## Foreground dialog update (2026-12-15)
+
+The user confirmed the PowerShell action is recognized and the initial SmartRecruiters run popup appeared in PAD. Earlier it appeared to stall while waiting for an unseen dialog. This targeted update gives startup, workbook/checkpoint selection, resume confirmation and batch approval an explicit topmost dialog owner; the settings form is also topmost and shown on the taskbar. Yes/No prompts default to No; explicit Yes remains required for resuming a write or approving a batch. No approval, validation or execution safeguards were removed. This is a visibility improvement, not a guaranteed fix for every Windows foreground or desktop-session restriction. The action selector `Scripting.RunPowershellScript.RunScript`, engine version and checkpoint format remain unchanged. The four embedded runtime scripts and four native-repair editor inputs were updated from the same source. Native execution of this patch is NOT_RUN.
+
+Stop any existing run normally before replacing actions. Refresh GitHub and replace WorkbookReader, DispatchRequest and ReportEngine from the current `pad/` directory. Keep Main and LibraryLookupEngine unchanged if already installed. Start a fresh authorized test run and select No, then a small workbook, then Analyze. If a prompt does not appear, do not leave it running indefinitely; stop and report the specific action and whether a dialog was visible. Do not resume or retry an uncertain write without reconciliation.
 
 ## PAD 2.74 selector correction — installation blocker
 
