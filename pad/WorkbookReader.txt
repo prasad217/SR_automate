@@ -159,7 +159,57 @@ function Show-SRForegroundFile($Picker) {
     try { return $Picker.ShowDialog($owner) }
     finally { $owner.Dispose() }
 }
-function Show-SRSettings($Book) {
+function Show-SRTenantIdentifier {
+    Add-Type -AssemblyName System.Windows.Forms
+    Add-Type -AssemblyName System.Drawing
+    $dialog=New-Object Windows.Forms.Form
+    try {
+        $dialog.Text=\'SmartRecruiters - enter test tenant ID\'
+        $dialog.ClientSize=New-Object Drawing.Size(570,225)
+        $dialog.StartPosition=\'CenterScreen\'
+        $dialog.TopMost=$true
+        $dialog.ShowInTaskbar=$true
+        $dialog.FormBorderStyle=\'FixedDialog\'
+        $dialog.MaximizeBox=$false
+        $dialog.MinimizeBox=$false
+        $dialog.AutoScaleMode=\'Font\'
+        $label=New-Object Windows.Forms.Label
+        $label.Text=\'Enter the exact identifier in parentheses in your approved SmartRecruiters Test / Demo / Sandbox browser banner. Enter only the identifier, without parentheses. This is not an API key or password.\'
+        $label.SetBounds(16,12,538,68)
+        $dialog.Controls.Add($label)
+        $inputBox=New-Object Windows.Forms.TextBox
+        $inputBox.SetBounds(16,85,538,26)
+        $dialog.Controls.Add($inputBox)
+        $validation=New-Object Windows.Forms.Label
+        $validation.SetBounds(16,118,538,45)
+        $dialog.Controls.Add($validation)
+        $ok=New-Object Windows.Forms.Button
+        $ok.Text=\'Continue\'
+        $ok.SetBounds(350,178,95,30)
+        $ok.DialogResult=\'OK\'
+        $dialog.Controls.Add($ok)
+        $dialog.AcceptButton=$ok
+        $cancel=New-Object Windows.Forms.Button
+        $cancel.Text=\'Cancel\'
+        $cancel.SetBounds(459,178,95,30)
+        $cancel.DialogResult=\'Cancel\'
+        $dialog.Controls.Add($cancel)
+        $dialog.CancelButton=$cancel
+        $dialog.ActiveControl=$inputBox
+        $dialog.Add_Shown({param($sender,$eventArgs) $sender.Activate()})
+        while($true){
+            $dialog.DialogResult=\'None\'
+            if($dialog.ShowDialog() -ne \'OK\'){return $null}
+            $candidate=$inputBox.Text.Trim()
+            if($candidate -match \'^[a-zA-Z0-9_-]{3,100}$\'){return $candidate}
+            $validation.Text=\'Required: 3-100 letters, numbers, underscores or hyphens. Correct the value or cancel.\'
+            $validation.ForeColor=[Drawing.Color]::Firebrick
+            $inputBox.SelectAll()
+        }
+    } finally { $dialog.Dispose() }
+}
+function Show-SRSettings($Book,[string]$TenantId) {
+    if($TenantId -notmatch \'^[a-zA-Z0-9_-]{3,100}$\'){throw \'Enter the exact approved test tenant identifier.\'}
     Add-Type -AssemblyName System.Windows.Forms;Add-Type -AssemblyName System.Drawing
     $f=New-Object Windows.Forms.Form;$f.Text=\'SmartRecruiters Universal Configuration\';$f.Size=New-Object Drawing.Size(720,590);$f.StartPosition=\'CenterScreen\';$f.TopMost=$true;$f.ShowInTaskbar=$true
     $f.Add_Shown({param($sender,$eventArgs) $sender.Activate()})
@@ -169,8 +219,7 @@ function Show-SRSettings($Book) {
     $moduleNames=@(\'screening_questions\',\'job_specific_questions\',\'question_sets\');$displayNames=@(\'Screening Questions\',\'Job-Specific Questions\',\'Question Sets\')
     for($i=0;$i -lt $moduleNames.Count;$i++){[void]$list.Items.Add($displayNames[$i],($detected -contains $moduleNames[$i]))};$f.Controls.Add($list)
     $mode=New-Object Windows.Forms.ComboBox;$mode.DropDownStyle=\'DropDownList\';$mode.SetBounds(365,58,280,28);[void]$mode.Items.AddRange(@(\'Analyze\',\'Create\',\'Update\'));$mode.SelectedIndex=0;$f.Controls.Add($mode)
-    $tenantLabel=New-Object Windows.Forms.Label;$tenantLabel.Text=\'Approved test tenant identifier (shown in the browser banner)\';$tenantLabel.SetBounds(18,180,660,24);$f.Controls.Add($tenantLabel)
-    $tenant=New-Object Windows.Forms.TextBox;$tenant.SetBounds(18,209,650,26);$f.Controls.Add($tenant)
+    $tenantLabel=New-Object Windows.Forms.Label;$tenantLabel.Text=\'Approved test tenant identifier: \'+$TenantId;$tenantLabel.SetBounds(18,180,660,50);$f.Controls.Add($tenantLabel)
     $checks=@();$texts=@(\'I am authorized to use the captured same-origin integration in this test tenant\',\'Include hidden / filtered data rows\',\'Verified workbook policy: blank Diversity means No (Diversity only)\')
     for($i=0;$i -lt $texts.Count;$i++){$c=New-Object Windows.Forms.CheckBox;$c.Text=$texts[$i];$c.SetBounds(18,(252+$i*35),670,28);$f.Controls.Add($c);$checks+=$c}
     $checks[2].Visible=$false;$colorPolicy=New-Object Windows.Forms.ComboBox;$colorPolicy.DropDownStyle=\'DropDownList\';$colorPolicy.SetBounds(18,322,650,28);[void]$colorPolicy.Items.AddRange(@(\'Diversity: explicit Yes/No\',\'Verified Diversity policy: blank means No\',\'Verified Diversity policy: black-filled blank means No\'));$colorPolicy.SelectedIndex=0;$f.Controls.Add($colorPolicy)
@@ -179,9 +228,8 @@ function Show-SRSettings($Book) {
     $ok=New-Object Windows.Forms.Button;$ok.Text=\'Analyze workbook\';$ok.SetBounds(400,480,150,32);$ok.DialogResult=\'OK\';$f.Controls.Add($ok);$f.AcceptButton=$ok
     $cancel=New-Object Windows.Forms.Button;$cancel.Text=\'Cancel\';$cancel.SetBounds(560,480,100,32);$cancel.DialogResult=\'Cancel\';$f.Controls.Add($cancel)
     if($f.ShowDialog() -ne \'OK\'){return $null}
-    if($tenant.Text.Trim() -notmatch \'^[a-zA-Z0-9_-]{3,100}$\'){throw \'Enter the exact approved test tenant identifier.\'}
     $names=@(\'screening_questions\',\'job_specific_questions\',\'question_sets\');$modules=@();foreach($i in $list.CheckedIndices){$modules+=$names[$i]};if(!$modules.Count){throw \'Select at least one module.\'}
-    return @{modules=$modules;mode=[string]$mode.SelectedItem;tenantId=$tenant.Text.Trim();internalApproved=$checks[0].Checked;discoveryMode=[string]$discovery.SelectedItem;policy=@{includeHiddenRows=$checks[1].Checked;diversityBlankNo=($colorPolicy.SelectedIndex -eq 1);diversityColorPolicy=if($colorPolicy.SelectedIndex -eq 2){\'BLACK_BLANK_NO\'}else{\'STRICT\'}}}
+    return @{modules=$modules;mode=[string]$mode.SelectedItem;tenantId=$TenantId;internalApproved=$checks[0].Checked;discoveryMode=[string]$discovery.SelectedItem;policy=@{includeHiddenRows=$checks[1].Checked;diversityBlankNo=($colorPolicy.SelectedIndex -eq 1);diversityColorPolicy=if($colorPolicy.SelectedIndex -eq 2){\'BLACK_BLANK_NO\'}else{\'STRICT\'}}}
 }
 function Reset-SRResumeTrace($Frame){if($Frame.phase -ne \'EXECUTE\'){return};if(@($Frame.trace|Where-Object{$_.request.write}).Count){Set-SRProperty $Frame \'reconcile\' $true};Set-SRProperty $Frame \'trace\' @()}
 function Invoke-SRBootstrap {
@@ -205,7 +253,8 @@ function Invoke-SRBootstrap {
     $picker=New-Object Windows.Forms.OpenFileDialog;$picker.Title=\'Select implementation workbook\';$picker.Filter=\'Excel workbooks|*.xlsx;*.xlsm\'
     if((Show-SRForegroundFile $picker) -ne \'OK\'){return @{status=\'CANCELLED\'}}
     $book=Read-SRWorkbook $picker.FileName
-    $settings=Show-SRSettings $book;if(!$settings){return @{status=\'CANCELLED\'}}
+    $tenantId=Show-SRTenantIdentifier;if(!$tenantId){return @{status=\'CANCELLED\'}}
+    $settings=Show-SRSettings $book $tenantId;if(!$settings){return @{status=\'CANCELLED\'}}
     $runId=[DateTime]::Now.ToString(\'yyyyMMdd_HHmmss\')+\'_\'+[Guid]::NewGuid().ToString(\'N\').Substring(0,8)
     $runDir=Join-Path $env:LOCALAPPDATA (\'SR_Universal\\Runs\\\'+$runId);[void][IO.Directory]::CreateDirectory($runDir)
     $frame=@{version=\'1.1.4\';runId=$runId;runDir=$runDir;phase=\'DISCOVER\';settings=$settings;workbook=$book;trace=@();cursor=0;reconcile=$false;approvedFingerprint=\'\';startedAt=[DateTime]::UtcNow.ToString(\'o\')}
